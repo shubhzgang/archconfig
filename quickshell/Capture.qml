@@ -57,7 +57,8 @@ Item {
         onTriggered: {
             if (capture.mode === "screen") { capture.countdown(); return }
             capture.phase = "selecting"
-            selector.command = capture.mode === "region" ? ["slurp"] : ["sh", "-c",
+            // slurp reads boxes from a stdin that isn't a TTY, and the Process's stays open
+            selector.command = capture.mode === "region" ? ["sh", "-c", "slurp < /dev/null"] : ["sh", "-c",
                 // the windows showing on each monitor (its workspace and any special one over it), to click
                 `ws=$(hyprctl monitors -j | jq -c '[.[] | .activeWorkspace.id, .specialWorkspace.id]')
                  hyprctl clients -j | jq -r --argjson ws "$ws" '.[] | select(.mapped and (.hidden | not))
