@@ -71,7 +71,7 @@ Item {
         else if (busy(d)) return
         else if (d.connected) d.disconnect()
         else if (d.paired) d.connect()
-        else { pairing = pairing.concat([d.address]); d.pair() }
+        else { adapter.pairable = true; pairing = pairing.concat([d.address]); d.pair() }   // else it pairs without bonding
     }
     Instantiator {
         model: Bluetooth.devices
