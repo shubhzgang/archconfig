@@ -17,23 +17,25 @@ Item {
     readonly property int collapsedW: 900
     readonly property int collapsedH: 39   // height of the numbers row
     readonly property var st: stateFile.value
-    readonly property int points: st.points || 120
+    readonly property int points: st.points || 600
     readonly property real interval: st.interval || 1
+    readonly property string mode: st.mode || "average"   // how a point is made from 1s samples: "average" or "sample"
 
-    // Sampling settings live in hypr/sysstats.json; sysstatsd.py applies a change at once and
-    // restarts the graphs.
+    // Graph settings live in hypr/sysstats.json; sysstatsd.py samples once a second regardless and
+    // applies a change at once, redrawing the graphs from the samples it kept.
     FileView {
         id: settings
         path: Quickshell.env("HOME") + "/.config/hypr/sysstats.json"
         atomicWrites: true
         printErrors: true
     }
-    function setSampling(interval, points) {
-        settings.setText(JSON.stringify({ interval: interval, points: points }, null, 2) + "\n")
+    function setSampling(interval, points, mode) {
+        settings.setText(JSON.stringify({ interval: interval, points: points, mode: mode || corner.mode }, null, 2) + "\n")
     }
     function span(seconds) {
-        const m = Math.floor(seconds / 60), s = Math.round(seconds % 60)
-        return m ? "last " + m + "m " + (s < 10 ? "0" : "") + s + "s" : "last " + s + "s"
+        const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = Math.round(seconds % 60)
+        const pad = n => (n < 10 ? "0" : "") + n
+        return "last " + (h ? h + "h " + pad(m) + "m" : m ? m + "m " + pad(s) + "s" : s + "s")
     }
 
     // size of the panel below the band; expanded: fit the cards, same 16px space at top and bottom
@@ -159,15 +161,83 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     rightPadding: 6
                 }
+                // a slider over fixed stops; the setting is written when it is let go
+                Item {
+                    id: pointsSlider
+                    readonly property var stops: [300, 600, 1200, 1800, 2700, 3600]
+                    readonly property int last: stops.length - 1
+                    // the stop being dragged to (kept until the sampler has applied it), else the setting's
+                    property int dragged: -1
+                    readonly property int current: dragged >= 0 ? dragged : nearest(corner.points)
+                    function nearest(p) {
+                        let best = 0
+                        for (let i = 1; i < stops.length; i++)
+                            if (Math.abs(stops[i] - p) < Math.abs(stops[best] - p)) best = i
+                        return best
+                    }
+                    function stopAt(x) { return Math.max(0, Math.min(last, Math.round((x - 8) / (width - 16) * last))) }
+                    function xOf(i) { return 8 + (width - 16) * i / last }
+                    width: 190; height: 28
+                    anchors.verticalCenter: parent.verticalCenter
+                    Connections { target: corner; function onPointsChanged() { pointsSlider.dragged = -1 } }
+
+                    Rectangle {   // the track, filled up to the knob
+                        x: 8; width: parent.width - 16; height: 4; radius: 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Qt.rgba(corner.theme.ink.r, corner.theme.ink.g, corner.theme.ink.b, 0.25)
+                        Rectangle {
+                            width: parent.width * pointsSlider.current / pointsSlider.last
+                            height: parent.height; radius: 2
+                            color: corner.theme.ink
+                        }
+                    }
+                    Repeater {   // a dot at each stop
+                        model: pointsSlider.stops.length
+                        delegate: Rectangle {
+                            required property int index
+                            x: pointsSlider.xOf(index) - 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 6; height: 6; radius: 3
+                            color: corner.theme.ink
+                        }
+                    }
+                    Rectangle {   // the knob
+                        x: pointsSlider.xOf(pointsSlider.current) - 7
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 14; height: 14; radius: 7
+                        color: pointsArea.containsMouse || pointsArea.pressed ? corner.theme.hover : corner.theme.ink
+                    }
+                    MouseArea {
+                        id: pointsArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onPressed: event => pointsSlider.dragged = pointsSlider.stopAt(event.x)
+                        onPositionChanged: event => { if (pressed) pointsSlider.dragged = pointsSlider.stopAt(event.x) }
+                        onReleased: {
+                            const p = pointsSlider.stops[pointsSlider.dragged]
+                            if (p === corner.points) pointsSlider.dragged = -1
+                            else corner.setSampling(corner.interval, p)
+                        }
+                    }
+                }
+                Text {
+                    text: pointsSlider.dragged >= 0 ? pointsSlider.stops[pointsSlider.dragged] : corner.points
+                    color: corner.theme.ink
+                    font.family: "CodeNewRoman Nerd Font Mono"; font.pixelSize: 15
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Item { width: 12; height: 1 }
+                // a point per interval: the average of its 1s samples, or just the last of them
                 Repeater {
-                    model: [30, 60, 120, 240, 360, 480, 600]
+                    model: ["average", "sample"]
                     delegate: Chip {
-                        required property int modelData
+                        required property string modelData
                         theme: corner.theme
                         anchors.verticalCenter: parent.verticalCenter
-                        label: String(modelData)
-                        selected: corner.points === modelData
-                        onClicked: corner.setSampling(corner.interval, modelData)
+                        label: modelData
+                        selected: corner.mode === modelData
+                        onClicked: corner.setSampling(corner.interval, corner.points, modelData)
                     }
                 }
             }

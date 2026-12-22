@@ -48,7 +48,8 @@ Canvas {
         }
         const ago = sec => {
             sec = Math.round(sec)
-            const m = Math.floor(sec / 60), r = sec % 60
+            const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), r = sec % 60
+            if (h) return "-" + h + "h" + (m ? " " + (m < 10 ? "0" : "") + m + "m" : "")
             return m ? "-" + m + "m" + (r ? " " + (r < 10 ? "0" : "") + r + "s" : "") : "-" + r + "s"
         }
         ctx.font = "12px sans-serif"

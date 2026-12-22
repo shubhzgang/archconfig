@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """System stats sampler for the Quickshell stats corner and panel.
 
-Samples CPU, RAM, network and NVIDIA GPUs once per interval and publishes, under
+Samples CPU, RAM, network and NVIDIA GPUs once a second and publishes, under
 $XDG_RUNTIME_DIR/sysstats/:
   state.json                       full state + history, read by the Quickshell stats panel
   cpu.json mem.json net.json gpu.json   one JSON line each (the numbers in the bar)
 Files are replaced atomically, so readers never see a partial write.
 
-Sampling interval and history length come from sysstats.json next to this file (set from the stats
-panel); edits are picked up within half a second and reset the history. Everything, the NVIDIA
-readings included, is sampled once per interval and no more often.
+The graphs' interval and length come from sysstats.json next to this file (set from the stats
+panel): each graph point is the average of `interval` one-second samples, or with mode "sample" the
+last of them. The samples are kept, so an edit, picked up within half a second, redraws the graphs
+from them at once instead of starting over. Everything, the NVIDIA readings included, is sampled once a second and no more often.
 """
 import json
 import os
@@ -21,7 +22,9 @@ from collections import deque
 import psutil
 
 CONFIG = os.path.expanduser("~/.config/hypr/sysstats.json")
-DEFAULTS = {"interval": 1, "points": 120}
+DEFAULTS = {"interval": 1, "points": 600, "mode": "average"}
+SAMPLE = 1      # seconds between samples
+HISTORY = 36000  # samples kept: the longest window the panel offers (10s x 3600 points)
 OUT = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "sysstats")
 
 
@@ -30,8 +33,10 @@ def load_config():
     try:
         with open(CONFIG) as f:
             raw = json.load(f)
-        cfg["interval"] = min(max(float(raw.get("interval", cfg["interval"])), 0.5), 60)
-        cfg["points"] = min(max(int(raw.get("points", cfg["points"])), 10), 1000)
+        cfg["interval"] = min(max(int(raw.get("interval", cfg["interval"])), 1), 60)
+        cfg["points"] = min(max(int(raw.get("points", cfg["points"])), 10), 3600)
+        if raw.get("mode") in ("average", "sample"):
+            cfg["mode"] = raw["mode"]
     except (OSError, ValueError, TypeError):
         pass
     return cfg
@@ -55,19 +60,13 @@ def fmt_bytes(n, rate=False, short=False):
 
 
 class GpuReader(threading.Thread):
-    """One persistent `nvidia-smi` looping at the sampling interval (no process spawn per tick);
-    restarted with the new interval when it changes."""
+    """One persistent `nvidia-smi` looping at the sampling interval (no process spawn per tick)."""
 
     def __init__(self, interval):
         super().__init__(daemon=True)
         self.gpus = {}  # index -> dict(name, util, mem_used, mem_total)
         self.interval = interval
         self.proc = None
-
-    def set_interval(self, interval):
-        self.interval = interval
-        if self.proc:
-            self.proc.terminate()   # run() starts it again with the new interval
 
     def run(self):
         while True:
@@ -80,7 +79,7 @@ class GpuReader(threading.Thread):
                 return
             self.read(self.proc)
             self.proc.wait()
-            if self.proc.returncode not in (0, -15):   # not stopped for a new interval: give up
+            if self.proc.returncode != 0:
                 return
 
     def read(self, proc):
@@ -108,6 +107,18 @@ def net_counters():
     return rx, tx
 
 
+def buckets(values, size, count, points, sample=False):
+    """The averages of `size` consecutive samples (with `sample`, the last of them instead), oldest
+    first, at most `points` of them. They are aligned to the number of samples taken so far
+    (`count`), so they don't shift as samples arrive; incomplete ones are left out. Rounded, to keep state.json small."""
+    v = list(values)
+    end = len(v) - count % size
+    start = max(end - points * size, end % size)
+    if sample:
+        return [round(v[i + size - 1], 1) for i in range(start, end, size)]
+    return [round(sum(v[i:i + size]) / size, 1) for i in range(start, end, size)]
+
+
 def publish(name, data):
     path = os.path.join(OUT, name)
     with open(path + ".tmp", "w") as f:
@@ -119,21 +130,31 @@ def publish(name, data):
 def main():
     os.makedirs(OUT, exist_ok=True)
     cfg, cfg_time = load_config(), config_mtime()
-    gpu = GpuReader(cfg["interval"])
+    gpu = GpuReader(SAMPLE)
     gpu.start()
     keys = ("cpu", "mem_used", "mem_cached", "mem_free", "net_down", "net_up")
-    hist = {k: deque(maxlen=cfg["points"]) for k in keys}
+    hist = {k: deque(maxlen=HISTORY) for k in keys}
     gpu_hist = {}  # index -> {"util": deque, "mem": deque}
+    count = 0      # samples taken so far
     psutil.cpu_percent(interval=None)
     prev, prev_t = net_counters(), time.monotonic()
-    time.sleep(1)
+    time.sleep(SAMPLE)
+
+    def publish_state():   # the graphs: the samples averaged per the panel's settings
+        avg = lambda v: buckets(v, cfg["interval"], count, cfg["points"], cfg["mode"] == "sample")
+        publish("state.json", {
+            **{k: avg(v) for k, v in hist.items()},
+            "freq": freq,
+            "interval": cfg["interval"],
+            "points": cfg["points"],
+            "mode": cfg["mode"],
+            "mem_total": vm.total,
+            "gpus": {str(i): {"name": g["name"], "mem_total": g["mem_total"],
+                              "util": avg(gpu_hist[i]["util"]), "mem": avg(gpu_hist[i]["mem"])}
+                     for i, g in gpus.items()},
+        })
 
     while True:
-        if config_mtime() != cfg_time:  # changed from the panel: apply and reset graphs
-            cfg, cfg_time = load_config(), config_mtime()
-            gpu.set_interval(cfg["interval"])
-            hist = {k: deque(maxlen=cfg["points"]) for k in keys}
-            gpu_hist = {}
         cpu = psutil.cpu_percent(interval=None)
         f = psutil.cpu_freq()
         freq = f.current if f else 0
@@ -150,21 +171,13 @@ def main():
             hist[k].append(v)
         gpus = dict(gpu.gpus)
         for idx, g in gpus.items():
-            h = gpu_hist.setdefault(idx, {"util": deque(maxlen=cfg["points"]),
-                                          "mem": deque(maxlen=cfg["points"])})
+            h = gpu_hist.setdefault(idx, {"util": deque(maxlen=HISTORY),
+                                          "mem": deque(maxlen=HISTORY)})
             h["util"].append(g["util"])
             h["mem"].append(g["mem_used"])
-
-        publish("state.json", {
-            **{k: list(v) for k, v in hist.items()},
-            "freq": freq,
-            "interval": cfg["interval"],
-            "points": cfg["points"],
-            "mem_total": vm.total,
-            "gpus": {str(i): {"name": g["name"], "mem_total": g["mem_total"],
-                              "util": list(gpu_hist[i]["util"]), "mem": list(gpu_hist[i]["mem"])}
-                     for i, g in gpus.items()},
-        })
+        count += 1
+        if count % cfg["interval"] == 0:   # a new point on the graphs
+            publish_state()
 
         # lines for the collapsed numbers in the Quickshell corner (the panel has the graphs)
         publish("cpu.json", {
@@ -193,10 +206,14 @@ def main():
                     f"{fmt_bytes(g['mem_used'])} / {fmt_bytes(g['mem_total'])}"
                     for _, g in sorted(gpus.items())),
             })
-        # wait for the next sample, checking twice a second whether the settings changed
-        deadline = time.monotonic() + cfg["interval"]
-        while config_mtime() == cfg_time and (left := deadline - time.monotonic()) > 0:
+        # wait for the next sample, checking twice a second whether the settings changed: if so,
+        # redraw the graphs from the samples kept
+        deadline = time.monotonic() + SAMPLE
+        while (left := deadline - time.monotonic()) > 0:
             time.sleep(min(0.5, left))
+            if config_mtime() != cfg_time:
+                cfg, cfg_time = load_config(), config_mtime()
+                publish_state()
 
 
 if __name__ == "__main__":
