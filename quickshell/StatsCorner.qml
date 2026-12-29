@@ -323,8 +323,9 @@ Item {
                         ymax: Math.min(corner.st.mem_total || 1,
                                        gib * corner.niceCeiling(Math.max(1, ...used.map((u, i) => (u + (cached[i] || 0)) / gib)) * 1.1))
                         maxLabel: corner.fmtBytes(ymax)
-                        series: [{ values: used, color: usedColor },
-                                 { values: cached, color: cachedColor }]
+                        format: corner.fmtBytes
+                        series: [{ values: used, color: usedColor, name: "used" },
+                                 { values: cached, color: cachedColor, name: "cached" }]
                     }
                 }
                 Card {
@@ -340,8 +341,9 @@ Item {
                         ymax2: corner.niceCeiling(Math.max(102400, ...(corner.st.net_up || [])) * 1.1)
                         maxLabel: corner.fmtBytes(ymax) + "/s"
                         maxLabel2: corner.fmtBytes(ymax2) + "/s"
-                        series: [{ values: corner.st.net_down || [], color: corner.theme.series[3] },
-                                 { values: corner.st.net_up || [], color: corner.theme.series[4] }]
+                        format: v => corner.fmtBytes(v) + "/s"
+                        series: [{ values: corner.st.net_down || [], color: corner.theme.series[3], name: "down" },
+                                 { values: corner.st.net_up || [], color: corner.theme.series[4], name: "up" }]
                     }
                 }
                 Repeater {
@@ -362,6 +364,7 @@ Item {
                             title: g.name + " memory"
                             value: corner.fmtBytes(corner.last(g.mem)) + " / " + corner.fmtBytes(g.mem_total)
                             ymax: g.mem_total || 1; maxLabel: corner.fmtBytes(g.mem_total || 0)
+                            format: corner.fmtBytes
                             series: [{ values: g.mem || [], color: corner.theme.series[1] }]
                         }
                     }

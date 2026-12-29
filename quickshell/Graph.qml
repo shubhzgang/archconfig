@@ -1,7 +1,8 @@
 import QtQuick
 
 // Line graph with faint grid; one shared y-axis from zero. series: [{values: [], color: "#hex"}]
-// (series values must all be the same length when stacked)
+// (series values must all be the same length when stacked). Hovering shows the values of the point
+// under the mouse, each beside its line (with the series' `name`, if it has one).
 Canvas {
     id: root
     // painted on its own thread: repainting every graph when the stats panel opens would otherwise
@@ -22,6 +23,9 @@ Canvas {
     property string maxLabel2: ""
     // stacked (RAM): each series is drawn on top of the ones before it, filled down to them
     property bool stacked: false
+    property var format: v => v + "%"      // a value as text, for the hover labels
+    property color tipColor: "#10141a"
+    property color tipTextColor: "#c3cadb"
 
     onSeriesChanged: requestPaint()
     onYmaxChanged: requestPaint()
@@ -116,5 +120,66 @@ Canvas {
         ctx.font = "12px sans-serif"
         if (maxLabel) ctx.fillText(maxLabel, 4, 14)
         if (mirrored && maxLabel2) ctx.fillText(maxLabel2, 4, h - 6)
+    }
+
+    // ---- the values under the mouse, drawn over the graph (which isn't repainted) ----
+    HoverHandler { id: hover }
+    Item {
+        id: tip
+        readonly property real plotH: root.height - root.labelH
+        readonly property real step: root.width / (root.points - 1)
+        readonly property int count: root.series.length ? root.series[0].values.length : 0
+        // the nearest point, counted back from the newest (at the right edge)
+        readonly property int ago: Math.round((root.width - hover.point.position.x) / step)
+        readonly property int at: count - 1 - ago
+        readonly property real px: root.width - ago * step
+        function valueOf(k) { return root.series[k]?.values[at] ?? 0 }
+        function yOf(k) {   // where onPaint draws it
+            if (root.mirrored) {
+                const mid = Math.round(plotH / 2) + 0.5, span = plotH / 2 - 1
+                return k === 1 ? mid + span * Math.min(valueOf(1) / root.ymax2, 1) : mid - span * Math.min(valueOf(0) / root.ymax, 1)
+            }
+            let v = valueOf(k)
+            if (root.stacked) for (let i = 0; i < k; i++) v += valueOf(i)
+            return plotH - 1 - (plotH - 2) * Math.min(v / root.ymax, 1)
+        }
+        visible: hover.hovered && count > 1 && at >= 0 && ago >= 0
+        anchors.fill: parent
+
+        Rectangle {
+            x: Math.min(Math.round(tip.px), root.width - 1)
+            width: 1; height: tip.plotH
+            color: root.labelColor
+        }
+        Repeater {
+            model: root.series.length
+            delegate: Item {
+                id: mark
+                required property int index
+                readonly property real py: tip.yOf(index)
+                // the lower line's label goes below it, so the two don't meet
+                readonly property bool below: root.mirrored ? index === 1 : root.stacked && index === 0
+                Rectangle {
+                    x: tip.px - 4; y: mark.py - 4
+                    width: 8; height: 8; radius: 4
+                    color: root.series[mark.index]?.color ?? "transparent"
+                    border.width: 1; border.color: root.tipTextColor
+                }
+                Rectangle {
+                    x: tip.px + 10 + width > root.width ? tip.px - 10 - width : tip.px + 10
+                    y: Math.max(0, Math.min(tip.plotH - height, mark.below ? mark.py + 6 : mark.py - height - 6))
+                    width: label.implicitWidth + 14; height: label.implicitHeight + 6
+                    radius: 6
+                    color: root.tipColor
+                    Text {
+                        id: label
+                        anchors.centerIn: parent
+                        text: (root.series[mark.index]?.name ? root.series[mark.index].name + " " : "") + root.format(tip.valueOf(mark.index))
+                        color: root.tipTextColor
+                        font.family: "CodeNewRoman Nerd Font Mono"; font.pixelSize: 15
+                    }
+                }
+            }
+        }
     }
 }

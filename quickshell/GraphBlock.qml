@@ -15,6 +15,7 @@ Item {
     property alias ymax2: graph.ymax2
     property alias maxLabel2: graph.maxLabel2
     property alias stacked: graph.stacked
+    property alias format: graph.format
 
     implicitHeight: 164   // the stats panel shrinks it so every graph fits
     height: implicitHeight
@@ -38,6 +39,8 @@ Item {
         id: graph
         gridColor: Qt.rgba(root.theme.dark.r, root.theme.dark.g, root.theme.dark.b, 0.15)
         labelColor: Qt.rgba(root.theme.dark.r, root.theme.dark.g, root.theme.dark.b, 0.5)
+        tipColor: Qt.rgba(root.theme.dark.r, root.theme.dark.g, root.theme.dark.b, 1)
+        tipTextColor: Qt.rgba(root.theme.card.r, root.theme.card.g, root.theme.card.b, 1)
         anchors { top: titleText.bottom; topMargin: 8; left: parent.left; right: parent.right; bottom: parent.bottom }
     }
 }
