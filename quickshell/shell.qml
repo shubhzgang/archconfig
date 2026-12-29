@@ -264,7 +264,7 @@ ShellRoot {
         frame: frame
         theme: theme
         name: "stats"
-        rect: frame.statsRect
+        rect: frame.statsSurface
         panels: frame.statsNotches
         keepRects: frame.statsKeep
         active: win.open
@@ -275,7 +275,9 @@ ShellRoot {
             id: stats
             theme: theme
             open: win.open
-            maxH: frame.statsRect[3] - 60   // room below for its concave join and the shadows' overlap
+            maxH: frame.statsBase[3] - 60   // room below for its concave join and the shadows' overlap
+            wideW: frame.inR - frame.inL - 60   // expanded: the same room at the left and below
+            wideMaxH: frame.inB - frame.inT - 60
             onToggle: win.open = !win.open
         }
     }
@@ -430,6 +432,7 @@ ShellRoot {
             theme: theme
             panelW: stats.panelW
             panelH: stats.panelH
+            statsFull: stats.full
             leftW: Math.max(calendar.panelW, launcher.panelW, bluetooth.panelW)
             leftH: Math.max(calendar.panelH, launcher.panelH, bluetooth.panelH)
             bottomW: wallpaper.panelW

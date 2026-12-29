@@ -19,6 +19,7 @@ Item {
     readonly property int corner: 28      // radius of the screen's inner corners
     property real panelW: 0               // stats panel hanging from the top band, right-aligned
     property real panelH: 0
+    property bool statsFull: false        // it is expanded: its region is the whole inside of the frame
     property real leftW: 0                // calendar/launcher hanging from the top band, left-aligned
     property real leftH: 0
     property real bottomW: 0              // wallpaper picker rising from the bottom band, centered
@@ -76,7 +77,11 @@ Item {
     // inside edge, so half of it falls just outside a region that starts at that edge, and it would
     // be left there, drawn by the rest of the frame, when a panel opens out of that edge.
     function grown(r) { return [r[0] - 1, r[1] - 1, r[2] + 2, r[3] + 2] }
-    readonly property var statsRect: grown([inR - 1060, inT, 1060, inB - 360 - inT])
+    readonly property var statsBase: grown([inR - 1060, inT, 1060, inB - 360 - inT])
+    // the stats panel's surfaces always have its expanded size: Hyprland animates a surface's resize,
+    // which would throw the panel across the screen
+    readonly property var statsSurface: grown([inL, inT, inR - inL, inB - inT])
+    readonly property var statsRect: statsFull ? statsSurface : statsBase
     readonly property var leftRect: grown([inL, inT, 1300 + 60, inB - inT])
     readonly property var wallRect: {
         const w = wallMaxW + 120, h = wallMaxH + 60
@@ -88,11 +93,12 @@ Item {
     }
     readonly property var overlap: intersect(leftRect, wallRect)
     // which one draws the frame and its shadow where they overlap: the picker or the overview while
-    // it is out, else the left column and the stats corner
-    readonly property var leftKeep: subtract([leftRect], [bottomOpen ? overlap : null, topOpen ? topRect : null].filter(r => r))
-    readonly property var wallKeep: !bottomOpen && overlap ? subtract([wallRect], [overlap]) : [wallRect]
-    readonly property var statsKeep: topOpen ? subtract([statsRect], [topRect]) : [statsRect]
-    readonly property var topKeep: topOpen ? [topRect] : subtract([topRect], [leftRect, statsRect])
+    // it is out, else the left column and the stats corner. The expanded stats panel's covers all the
+    // others: it draws everything, with their notches too (one may open while it closes)
+    readonly property var leftKeep: statsFull ? [] : subtract([leftRect], [bottomOpen ? overlap : null, topOpen ? topRect : null].filter(r => r))
+    readonly property var wallKeep: statsFull ? [] : !bottomOpen && overlap ? subtract([wallRect], [overlap]) : [wallRect]
+    readonly property var statsKeep: topOpen && !statsFull ? subtract([statsRect], [topRect]) : [statsRect]
+    readonly property var topKeep: statsFull ? [] : topOpen ? [topRect] : subtract([topRect], [leftRect, statsRect])
     // everything else is drawn here, near the edges only: strips 80px past the inside edge (the corners
     // and the shadow's faint tail reach about that far), not overlapping each other
     readonly property var edgeStrips: [
@@ -137,7 +143,7 @@ Item {
         if (mid && midOpen) n.push([L - e, midY, L + midW, midY + midH, mr, mf])
         return n
     }
-    readonly property var statsNotches: notches(true, false, false, false, false, false)
+    readonly property var statsNotches: notches(true, statsFull, statsFull, statsFull, statsFull, statsFull)
     readonly property var leftNotches: notches(false, true, false, true, true, false)
     readonly property var wallNotches: notches(false, false, true, false, false, false)
     readonly property var topNotches: notches(false, false, false, false, false, true)

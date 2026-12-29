@@ -38,19 +38,46 @@ Item {
         return "last " + (h ? h + "h " + pad(m) + "m" : m ? m + "m " + pad(s) + "s" : s + "s")
     }
 
-    // size of the panel below the band; expanded: fit the cards, same 16px space at top and bottom
+    // The button below the cards expands the open panel to nearly the whole screen, for as many pixels
+    // across as there are points. It is a toggle, kept for the next time the panel opens. The cards are
+    // laid out again (`wide`) once they have faded out, so the graphs don't resize while the panel grows.
+    property bool expanded: false
+    property bool wide: false
+    onExpandedChanged: relayout.restart()
+    Timer { id: relayout; interval: 120; onTriggered: corner.wide = corner.expanded }
+    function setExpanded(on) {
+        expanded = on
+        savedExpanded.setText(on ? "on" : "off")
+    }
+    FileView {
+        id: savedExpanded
+        path: Quickshell.env("HOME") + "/.cache/quickshell-stats-expanded"
+        printErrors: false
+        onLoaded: corner.expanded = text().trim() === "on"
+    }
+    // its region of the frame covers the screen until the panel is back to its usual size (Frame.qml)
+    readonly property bool full: (open && wide) || panelW > openW || panelH > openH
+
+    // size of the panel below the band: fit the cards, same 16px space at top and bottom
     readonly property real openW: 1000
     readonly property int controlsH: 34    // the sampling controls row above the cards
+    readonly property int footerH: 28      // the expand button's row below them
     property real maxH: 1800               // the most the panel may grow below the band (shell.qml: its corner's size)
-    readonly property real openH: Math.min(maxH, controlsH + 12 + cards.implicitHeight + 32)
-    // Every graph fits without scrolling: the graphs share the height left after the cards' fixed
-    // parts (padding, gaps), up to their full 164px; the network graph gets two shares
+    property real wideW: 1000              // the expanded panel's size (shell.qml: the screen's)
+    property real wideMaxH: 1800
+    readonly property real openH: fixedH + graphShares * openBlockH
+    readonly property real wideH: fixedH + graphShares * blockFor(wideMaxH)
+    // Every graph fits without scrolling: the graphs share the height left after the fixed parts
+    // (the rows, the cards' padding, gaps), up to their full 164px (more when expanded); the network
+    // graph gets two shares
     readonly property int gpuCount: Object.keys(st.gpus || {}).length
     readonly property int cardCount: 3 + gpuCount
     readonly property int graphShares: 4 + 2 * gpuCount   // CPU 1, RAM 1, network 2, each GPU 2
     readonly property int innerGaps: gpuCount   // the 10px gaps between graphs inside a card (each GPU: 1)
-    readonly property real blockH: Math.min(164, Math.floor((maxH - (controlsH + 12 + 32) - cardCount * 28
-                                                            - (cardCount - 1) * 16 - innerGaps * 10) / graphShares))
+    readonly property int fixedH: controlsH + 12 + 12 + footerH + 32 + cardCount * 28 + (cardCount - 1) * 16 + innerGaps * 10
+    function blockFor(h) { return Math.floor((h - fixedH) / graphShares) }
+    readonly property real openBlockH: Math.min(164, blockFor(maxH))
+    readonly property real blockH: wide ? blockFor(wideMaxH) : openBlockH
     property real panelW: collapsedW
     property real panelH: 0
     anchors { top: parent.top; right: parent.right; rightMargin: side }
@@ -60,19 +87,26 @@ Item {
     // Opening decelerates as it nears full size; closing starts slow and speeds up. No overshoot.
     // (States + transitions rather than a Behavior: the easing is picked by direction, whereas a
     // Behavior read `open` before it had updated and used the wrong curve.)
-    states: State {
-        name: "open"
-        when: corner.open
-        PropertyChanges { target: corner; panelW: corner.openW; panelH: corner.openH }
-    }
+    states: [
+        State {
+            name: "open"
+            when: corner.open && !corner.wide
+            PropertyChanges { target: corner; panelW: corner.openW; panelH: corner.openH }
+        },
+        State {
+            name: "wide"
+            when: corner.open && corner.wide
+            PropertyChanges { target: corner; panelW: corner.wideW; panelH: corner.wideH }
+        }
+    ]
     transitions: [
-        Transition {
-            from: ""; to: "open"
+        Transition {   // opening, and between the two sizes
+            to: "open,wide"
             NumberAnimation { property: "panelW"; duration: 520; easing.type: Easing.OutQuint }
             NumberAnimation { property: "panelH"; duration: 620; easing.type: Easing.OutQuint }
         },
         Transition {
-            from: "open"; to: ""
+            to: ""
             NumberAnimation { property: "panelW"; duration: 430; easing.type: Easing.InQuint }
             NumberAnimation { property: "panelH"; duration: 500; easing.type: Easing.InQuint }
         }
@@ -116,12 +150,13 @@ Item {
         id: panel
         anchors { fill: parent; margins: 16; topMargin: corner.band + 16 }
         clip: true
-        opacity: corner.open ? 1 : 0
+        opacity: corner.open && corner.wide === corner.expanded ? 1 : 0
         visible: opacity > 0
         Behavior on opacity {   // content fades in once the shape has (nearly) finished growing
+            id: fade
             SequentialAnimation {
-                PauseAnimation { duration: corner.open ? 300 : 0 }
-                NumberAnimation { duration: corner.open ? 150 : 100 }
+                PauseAnimation { duration: fade.targetValue ? 300 : 0 }
+                NumberAnimation { duration: fade.targetValue ? 150 : 100 }
             }
         }
 
@@ -250,13 +285,13 @@ Item {
         }
 
         Flickable {
-            anchors { top: controlsBar.bottom; topMargin: 12; left: parent.left; right: parent.right; bottom: parent.bottom }
+            anchors { top: controlsBar.bottom; topMargin: 12; left: parent.left; right: parent.right; bottom: footer.top; bottomMargin: 12 }
             interactive: contentHeight > height   // only scrolls if the cards outgrow the screen
             contentHeight: cards.implicitHeight
             clip: true
             Column {
                 id: cards
-                width: corner.openW - 32   // fixed, so the graphs don't resize while the panel grows
+                width: (corner.wide ? corner.wideW : corner.openW) - 32   // fixed, so the graphs don't resize while the panel grows
                 spacing: 16
 
                 Card {
@@ -331,6 +366,20 @@ Item {
                         }
                     }
                 }
+            }
+        }
+
+        // ---- the expand button, below the cards ----
+        Item {
+            id: footer
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+            height: corner.footerH
+            Chip {
+                anchors.right: parent.right
+                theme: corner.theme
+                label: String.fromCodePoint(0xF0293) + " expand"
+                selected: corner.expanded
+                onClicked: corner.setExpanded(!corner.expanded)
             }
         }
     }
