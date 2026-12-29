@@ -27,8 +27,8 @@
         "/home/shubham/repos/triliumnext-mcp/dist/index.js"
       ],
       "environment": {
-        "TRILIUM_TOKEN": "YmQ3FhbD1K4L_RtX8CJ/k2PgAjd2HeOKmnp/fK+EQcOnY5BkBP1PUAEU=",
-        "TRILIUM_URL": "https://notes1.shubhamgangwal.space/etapi"
+        "TRILIUM_TOKEN": "{env:TRILIUM_TOKEN}",
+        "TRILIUM_URL": "{env:TRILIUM_URL}"
       },
       "enabled": false
     },
