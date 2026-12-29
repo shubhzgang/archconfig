@@ -9,7 +9,7 @@ Files are replaced atomically, so readers never see a partial write.
 
 The graphs' interval and length come from sysstats.json next to this file (set from the stats
 panel): each graph point is the average of `interval` one-second samples, or with mode "sample" the
-last of them. The samples are kept, so an edit, picked up within half a second, redraws the graphs
+last of them, or with "max" the highest. The samples are kept, so an edit, picked up within half a second, redraws the graphs
 from them at once instead of starting over. Everything, the NVIDIA readings included, is sampled once a second and no more often.
 """
 import json
@@ -35,7 +35,7 @@ def load_config():
             raw = json.load(f)
         cfg["interval"] = min(max(int(raw.get("interval", cfg["interval"])), 1), 60)
         cfg["points"] = min(max(int(raw.get("points", cfg["points"])), 10), 3600)
-        if raw.get("mode") in ("average", "sample"):
+        if raw.get("mode") in ("average", "sample", "max"):
             cfg["mode"] = raw["mode"]
     except (OSError, ValueError, TypeError):
         pass
@@ -107,15 +107,17 @@ def net_counters():
     return rx, tx
 
 
-def buckets(values, size, count, points, sample=False):
-    """The averages of `size` consecutive samples (with `sample`, the last of them instead), oldest
+def buckets(values, size, count, points, mode="average"):
+    """The averages of `size` consecutive samples (or the last or highest of them, per `mode`), oldest
     first, at most `points` of them. They are aligned to the number of samples taken so far
     (`count`), so they don't shift as samples arrive; incomplete ones are left out. Rounded, to keep state.json small."""
     v = list(values)
     end = len(v) - count % size
     start = max(end - points * size, end % size)
-    if sample:
+    if mode == "sample":
         return [round(v[i + size - 1], 1) for i in range(start, end, size)]
+    if mode == "max":
+        return [round(max(v[i:i + size]), 1) for i in range(start, end, size)]
     return [round(sum(v[i:i + size]) / size, 1) for i in range(start, end, size)]
 
 
@@ -141,7 +143,7 @@ def main():
     time.sleep(SAMPLE)
 
     def publish_state():   # the graphs: the samples averaged per the panel's settings
-        avg = lambda v: buckets(v, cfg["interval"], count, cfg["points"], cfg["mode"] == "sample")
+        avg = lambda v: buckets(v, cfg["interval"], count, cfg["points"], cfg["mode"])
         publish("state.json", {
             **{k: avg(v) for k, v in hist.items()},
             "freq": freq,

@@ -19,7 +19,7 @@ Item {
     readonly property var st: stateFile.value
     readonly property int points: st.points || 600
     readonly property real interval: st.interval || 1
-    readonly property string mode: st.mode || "average"   // how a point is made from 1s samples: "average" or "sample"
+    readonly property string mode: st.mode || "average"   // how a point is made from 1s samples: "average", "sample" or "max"
 
     // Graph settings live in hypr/sysstats.json; sysstatsd.py samples once a second regardless and
     // applies a change at once, redrawing the graphs from the samples it kept.
@@ -212,7 +212,7 @@ Item {
                     }
                     function stopAt(x) { return Math.max(0, Math.min(last, Math.round((x - 8) / (width - 16) * last))) }
                     function xOf(i) { return 8 + (width - 16) * i / last }
-                    width: 190; height: 28
+                    width: 150; height: 28
                     anchors.verticalCenter: parent.verticalCenter
                     Connections { target: corner; function onPointsChanged() { pointsSlider.dragged = -1 } }
 
@@ -263,9 +263,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Item { width: 12; height: 1 }
-                // a point per interval: the average of its 1s samples, or just the last of them
+                // a point per interval: the average of its 1s samples, just the last of them, or the highest
                 Repeater {
-                    model: ["average", "sample"]
+                    model: ["average", "sample", "max"]
                     delegate: Chip {
                         required property string modelData
                         theme: corner.theme
