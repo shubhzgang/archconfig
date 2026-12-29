@@ -55,13 +55,25 @@ Item {
         printErrors: false
         onLoaded: corner.expanded = text().trim() === "on"
     }
+    // a dot on every point of the graphs, also kept
+    property bool dots: false
+    function setDots(on) {
+        dots = on
+        savedDots.setText(on ? "on" : "off")
+    }
+    FileView {
+        id: savedDots
+        path: Quickshell.env("HOME") + "/.cache/quickshell-stats-dots"
+        printErrors: false
+        onLoaded: corner.dots = text().trim() === "on"
+    }
     // its region of the frame covers the screen until the panel is back to its usual size (Frame.qml)
     readonly property bool full: (open && wide) || panelW > openW || panelH > openH
 
     // size of the panel below the band: fit the cards, same 16px space at top and bottom
     readonly property real openW: 1000
     readonly property int controlsH: 34    // the sampling controls row above the cards
-    readonly property int footerH: 28      // the expand button's row below them
+    readonly property int footerH: 28      // the row of buttons below them
     property real maxH: 1800               // the most the panel may grow below the band (shell.qml: its corner's size)
     property real wideW: 1000              // the expanded panel's size (shell.qml: the screen's)
     property real wideMaxH: 1800
@@ -297,7 +309,7 @@ Item {
                 Card {
                     theme: corner.theme; width: parent.width
                     GraphBlock {
-                        theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval
+                        theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval; newest: corner.st.newest || 0; dots: corner.dots; live: corner.open
                         title: "CPU"
                         value: corner.last(corner.st.cpu).toFixed(0) + "%   " + ((corner.st.freq || 0) / 1000).toFixed(1) + " GHz"
                         ymax: 100; maxLabel: "100%"
@@ -313,7 +325,7 @@ Item {
                         readonly property var cached: corner.st.mem_cached || []
                         readonly property string usedColor: String(corner.theme.series[1])
                         readonly property string cachedColor: String(corner.theme.series[2])
-                        theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval
+                        theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval; newest: corner.st.newest || 0; dots: corner.dots; live: corner.open
                         title: "RAM"
                         value: "<font color='" + usedColor + "'>■</font> used " + corner.fmtBytes(corner.last(used))
                                + "   <font color='" + cachedColor + "'>■</font> cached " + corner.fmtBytes(corner.last(cached))
@@ -331,7 +343,7 @@ Item {
                 Card {
                     theme: corner.theme; width: parent.width
                     GraphBlock {
-                        theme: corner.theme; width: parent.width; implicitHeight: 2 * corner.blockH; points: corner.points; interval: corner.interval
+                        theme: corner.theme; width: parent.width; implicitHeight: 2 * corner.blockH; points: corner.points; interval: corner.interval; newest: corner.st.newest || 0; dots: corner.dots; live: corner.open
                         mirrored: true
                         title: "Network"
                         value: "down " + corner.fmtBytes(corner.last(corner.st.net_down)) + "/s   up "
@@ -353,14 +365,14 @@ Item {
                         readonly property var g: corner.st.gpus[modelData]
                         theme: corner.theme; width: parent.width
                         GraphBlock {
-                            theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval
+                            theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval; newest: corner.st.newest || 0; dots: corner.dots; live: corner.open
                             title: g.name + " usage"
                             value: corner.last(g.util).toFixed(0) + "%"
                             ymax: 100; maxLabel: "100%"
                             series: [{ values: g.util || [], color: corner.theme.series[5] }]
                         }
                         GraphBlock {
-                            theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval
+                            theme: corner.theme; width: parent.width; implicitHeight: corner.blockH; points: corner.points; interval: corner.interval; newest: corner.st.newest || 0; dots: corner.dots; live: corner.open
                             title: g.name + " memory"
                             value: corner.fmtBytes(corner.last(g.mem)) + " / " + corner.fmtBytes(g.mem_total)
                             ymax: g.mem_total || 1; maxLabel: corner.fmtBytes(g.mem_total || 0)
@@ -372,17 +384,26 @@ Item {
             }
         }
 
-        // ---- the expand button, below the cards ----
+        // ---- the dots and expand buttons, below the cards ----
         Item {
             id: footer
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
             height: corner.footerH
-            Chip {
+            Row {
                 anchors.right: parent.right
-                theme: corner.theme
-                label: String.fromCodePoint(0xF0293) + " expand"
-                selected: corner.expanded
-                onClicked: corner.setExpanded(!corner.expanded)
+                spacing: 6
+                Chip {
+                    theme: corner.theme
+                    label: "• dots"
+                    selected: corner.dots
+                    onClicked: corner.setDots(!corner.dots)
+                }
+                Chip {
+                    theme: corner.theme
+                    label: String.fromCodePoint(0xF0293) + " expand"
+                    selected: corner.expanded
+                    onClicked: corner.setExpanded(!corner.expanded)
+                }
             }
         }
     }

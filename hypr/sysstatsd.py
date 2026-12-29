@@ -149,6 +149,7 @@ def main():
             "freq": freq,
             "interval": cfg["interval"],
             "points": cfg["points"],
+            "newest": count // cfg["interval"],   # the newest point's number, so one can be followed
             "mode": cfg["mode"],
             "mem_total": vm.total,
             "gpus": {str(i): {"name": g["name"], "mem_total": g["mem_total"],

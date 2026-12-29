@@ -9,6 +9,7 @@ Item {
     property alias series: graph.series
     property alias ymax: graph.ymax
     property alias points: graph.points
+    property alias newest: graph.newest
     property alias interval: graph.interval
     property alias maxLabel: graph.maxLabel
     property alias mirrored: graph.mirrored
@@ -16,6 +17,8 @@ Item {
     property alias maxLabel2: graph.maxLabel2
     property alias stacked: graph.stacked
     property alias format: graph.format
+    property alias dots: graph.dots
+    property alias live: graph.live
 
     implicitHeight: 164   // the stats panel shrinks it so every graph fits
     height: implicitHeight
