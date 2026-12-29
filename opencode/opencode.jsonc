@@ -150,6 +150,24 @@
         }
       }
     },
+    "unsloth-studio": {
+      "name": "Unsloth Studio 8888",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://127.0.0.1:8888/v1"
+      },
+      "models": {
+        "unsloth/Muse-Glimmer-1.5-30B-GGUF": {
+          "name": "Muse Glimmer 1.5 30B",
+          "limit": {
+            "context": 1000704,
+            "output": 65536
+          },
+          "reasoning": true,
+          "tool_call": true
+        }
+      }
+    },
     "freetoken-1919": {
       "name": "FreeToken 1919",
       "npm": "@ai-sdk/openai-compatible",
