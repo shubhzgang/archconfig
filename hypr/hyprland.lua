@@ -138,8 +138,8 @@ hl.config({
 
     decoration = {
         rounding = 10,
-        active_opacity = paper and 1.0 or 0.9,      -- Paper/Glass (see quickshell_style above)
-        inactive_opacity = paper and 1.0 or 0.75,
+        active_opacity = paper and 1.0 or 0.96,      -- Paper/Glass (see quickshell_style above)
+        inactive_opacity = paper and 1.0 or 0.90,
         fullscreen_opacity = 1.0,
 
         blur = {
@@ -492,12 +492,12 @@ hl.window_rule({
 })
 
 -- Windows tagged with Super+Shift+P for the style in use: on paper the "translucent" ones are
--- see-through as on glass (focused 90%, the others 75%), on glass the "opaque" ones are opaque.
+-- see-through as on glass (focused 96%, the others 90%), on glass the "opaque" ones are opaque.
 -- Theme.qml replaces this rule (by name) when the style changes.
 hl.window_rule({
     name = "style-exception",
     match = { tag = paper and "translucent" or "opaque" },
-    opacity = paper and "0.9 override 0.75 override" or "1.0 override 1.0 override",
+    opacity = paper and "0.96 override 0.90 override" or "1.0 override 1.0 override",
 })
 
 hl.window_rule({
