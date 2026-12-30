@@ -79,7 +79,7 @@ Item {
     }
     function alpha(c) { const q = Qt.color(c); return Qt.rgba(q.r, q.g, q.b, opacityLevel) }
 
-    // ---- theme mode: the same palette, darker or lighter (Quickshell only) ----
+    // ---- theme mode: the same palette, darker or lighter (Quickshell and kitty) ----
     // dark: the bar and cards go dark, light text on them; light: the bar and cards go pale, dark text.
     property string mode: "normal"      // dark | normal | light
     readonly property string modeFile: Quickshell.env("HOME") + "/.cache/quickshell-theme-mode"
@@ -88,6 +88,10 @@ Item {
         mode = m
         savedMode.setText(m)
         applyTheme()
+        // the terminal's colors too (kitty/gradient.py reads the saved mode, so it is written here first;
+        // one run at a time, so the last of quick changes wins)
+        Quickshell.execDetached(["sh", "-c", 'printf %s "$1" > "$2"; flock ~/.cache/wal ~/.config/kitty/gradient.py; pkill -USR1 kitty',
+                                 "sh", m, modeFile])
     }
     function cycleMode() { setMode({ dark: "normal", normal: "light", light: "dark" }[mode]) }
     FileView {
