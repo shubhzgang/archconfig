@@ -206,7 +206,7 @@
       "name": "FreeToken 1921",
       "npm": "@ai-sdk/openai-compatible",
       "options": {
-        "baseURL": "http://localhost:1921/v1"
+        "baseURL": "http://192.168.1.6:1921/v1"
       },
       "models": {
         "Qwen3.8-Flash-Next-NVFP4": {
@@ -222,6 +222,15 @@
           "name": "Qwen3.8 Flash Next NVFP4 520k",
           "limit": {
             "context": 520000,
+            "output": 65536
+          },
+          "reasoning": true,
+          "tool_call": true
+        },
+        "DeepSeek-V4-Flash": {
+          "name": "DeepSeek V4 Flash",
+          "limit": {
+            "context": 1048576,
             "output": 65536
           },
           "reasoning": true,
@@ -262,6 +271,29 @@
           },
           "reasoning": true,
           "tool_call": true
+        }
+      }
+    },
+    "strata-47831": {
+      "name": "Strata 47831",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://127.0.0.1:47831/v1"
+      },
+      "models": {
+        "nemochonk-ultra": {
+          "name": "NemoChonk Nano 95B A7B Ultra",
+          "limit": {
+            "context": 262144,
+            "output": 65536
+          },
+          "reasoning": true,
+          "tool_call": true,
+          "attachment": true,
+          "modalities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          }
         }
       }
     },
@@ -335,7 +367,7 @@
       "model": "freetoken-1919/Qwen3.6-35B-A3B-NVFP4"
     },
     "plan": {
-      "model": "freetoken-1921/Qwen3.8-Flash-Next-NVFP4"
+      "model": "freetoken-1921/DeepSeek-V4-Flash"
     }
   }
 }
