@@ -139,6 +139,6 @@ ListPanel {
         const gone = links.find(l => l.url === entry.url)
         links = links.filter(l => l.url !== entry.url)
         save()
-        if (gone && gone.thumb) Quickshell.execDetached(["rm", "-f", hyprDir + "/" + gone.thumb])
+        if (gone && gone.thumb) Quickshell.execDetached(["rm", "-f", hyprDir + "/" + gone.thumb, hyprDir + "/" + gone.thumb + ".json"])
     }
 }

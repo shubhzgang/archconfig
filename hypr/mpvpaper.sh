@@ -3,8 +3,8 @@
 # links are in mpvpaper-links.json). Playlists are shuffled. Videos are decoded on the GPU,
 # and pause while hidden (under a fullscreen window).
 #
-# Quickshell's colors go neutral while a live wallpaper plays: it is told to check when the player
-# starts, and again when it ends (stopped, replaced by another link, or killed by wallpaper.sh).
+# Quickshell takes the link's own palette while it plays (see Theme.qml): it is told to check when the
+# player starts, and again when it ends (stopped, replaced by another link, or killed by wallpaper.sh).
 URL="$1"
 [ -n "$URL" ] || { echo "usage: $0 <link>" >&2; exit 1; }
 

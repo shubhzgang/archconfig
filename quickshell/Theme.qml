@@ -206,21 +206,28 @@ Item {
         onLoaded: { const c = text().trim(); root.shellColors = c === "oled" || c === "matte" ? c : ""; root.applyTheme() }
     }
 
-    // ---- live wallpaper: blue-tinted white, grey and black instead of the wallpaper's colors ----
-    // While mpvpaper is running there is no single wallpaper to take colors from, so the theme goes
-    // neutral (still darker or lighter by mode). Checked once at startup, and again whenever
-    // hypr/mpvpaper.sh starts or ends a live wallpaper (`qs ipc call theme checkLive`).
+    // ---- live wallpaper: the playing link's own palette instead of the wallpaper's ----
+    // The palettes were picked by hand from the links' thumbnails, and sit next to them
+    // (hypr/mpvpaper-thumbs/<first 12 of the link's sha1>.jpg.json, in the wallpaper schemes' format). A
+    // link without one gets blue-tinted white, grey and black (still darker or lighter by mode).
+    // Checked once at startup, and again whenever hypr/mpvpaper.sh starts or ends a live wallpaper
+    // (`qs ipc call theme checkLive`).
     property bool live: false
+    property var liveScheme: null      // the playing link's palette, null without one
     function checkLive() { liveCheck.running = true }
     Component.onCompleted: checkLive()
     Process {
         id: liveCheck
-        command: ["pgrep", "-x", "mpvpaper"]
-        onExited: code => {
-            const running = code === 0
-            if (running === root.live) return
-            root.live = running
-            root.applyTheme()
+        // prints nothing when none plays, else the link's palette ("null" without one); the link is the
+        // player's last argument
+        command: ["sh", "-c", 'args=$(pgrep -nax mpvpaper) || exit 0; '
+            + 'cat ~/.config/hypr/mpvpaper-thumbs/"$(printf %s "${args##* }" | sha1sum | cut -c1-12)".jpg.json 2>/dev/null || echo null']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.live = text !== ""
+                try { root.liveScheme = JSON.parse(text) } catch (e) { root.liveScheme = null }
+                root.applyTheme()
+            }
         }
     }
     readonly property var neutral: ({
@@ -251,7 +258,7 @@ Item {
         applyTheme()
     }
     function applyTheme() {
-        if (shellColors || live || plainNeutral) {
+        if (shellColors || (live ? !liveScheme : plainNeutral)) {
             const n = neutral[shellColors || (live ? mode : plainNeutral)]
             accent = n.accent; accent2 = n.accent2; accent3 = n.accent3
             ink = n.ink; textOnInk = n.textOnInk; hover = n.hover; dark = n.dark; card = alpha(n.card)
@@ -268,12 +275,14 @@ Item {
             }
             return
         }
-        const c = baseValue && baseValue.colors
+        const value = live ? liveScheme : baseValue
+        const c = value && value.colors
         if (!c) return
-        const bg = baseValue.special.background
+        const bg = value.special.background
+        const bar = live ? barOf(liveScheme) : baseBar
         // a plain wallpaper in the normal mode: the shell is its very color, so it merges with the
         // wallpaper (seamlessly with the shadows off); on a light one its text goes dark, as in the light mode
-        const merge = plainColor !== "" && mode === "normal"
+        const merge = !live && plainColor !== "" && mode === "normal"
         const darkText = mode === "light" || (merge && luminance(plainColor) > 0.179)
         accent = c.color1
         accent2 = c.color2
@@ -286,7 +295,7 @@ Item {
         // darkened accents read well on the pale cards; on the dark ones the plain colors do
         series = [1, 2, 3, 4, 5, 6].map(i => mode === "dark" ? Qt.color(c["color" + i]) : darken(Qt.color(c["color" + i]), 0.4))
         if (merge) { barStart = alpha(plainColor); barEnd = alpha(plainColor) }
-        else if (baseBar) { barStart = alpha(tone(baseBar[0])); barEnd = alpha(tone(baseBar[1])) }
+        else if (bar) { barStart = alpha(tone(bar[0])); barEnd = alpha(tone(bar[1])) }
     }
 
     // ---- wallpaper preview: show another wallpaper's palette without applying it ----

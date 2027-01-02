@@ -1,0 +1,27 @@
+{
+    "wallpaper": "/home/shubham/.config/hypr/mpvpaper-thumbs/dc32cb91a4f8.jpg",
+    "alpha": "100",
+    "special": {
+        "background": "#08121A",
+        "foreground": "#DCE7EC",
+        "cursor": "#DCE7EC"
+    },
+    "colors": {
+        "color0": "#08121A",
+        "color1": "#5E9FB5",
+        "color2": "#5F82AE",
+        "color3": "#E3BE3C",
+        "color4": "#6DA878",
+        "color5": "#C98672",
+        "color6": "#A3BECB",
+        "color7": "#DCE7EC",
+        "color8": "#637482",
+        "color9": "#7DBFD5",
+        "color10": "#7CA1CE",
+        "color11": "#FEE082",
+        "color12": "#8CC896",
+        "color13": "#EAA590",
+        "color14": "#C3DEEC",
+        "color15": "#DEEEF6"
+    }
+}
